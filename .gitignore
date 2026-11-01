@@ -16,3 +16,6 @@ wheels/
 
 # Downloaded dataset
 data/
+
+# Generated training images
+samples/

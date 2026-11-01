@@ -1,7 +1,9 @@
-from fastapi import FastAPI, UploadFile, File
+from fastapi import FastAPI, UploadFile, File, HTTPException, Query
+from fastapi.responses import Response
 from pydantic import BaseModel
 from app.bigram_model import BigramModel
 from app.classifier import ImageClassifier
+from app.gan_trainer import DigitGenerator
 from PIL import Image
 import spacy
 import io
@@ -25,6 +27,7 @@ nlp = spacy.load("en_core_web_lg")
 
 # The image classifier is loaded when it is first used
 image_classifier = None
+digit_generator = None
 
 
 class TextGenerationRequest(BaseModel):
@@ -43,10 +46,7 @@ def read_root():
 
 @app.post("/generate")
 def generate_text(request: TextGenerationRequest):
-    generated_text = bigram_model.generate_text(
-        request.start_word,
-        request.length
-    )
+    generated_text = bigram_model.generate_text(request.start_word, request.length)
     return {"generated_text": generated_text}
 
 
@@ -76,3 +76,28 @@ async def classify_image(file: UploadFile = File(...)):
     predicted_class = image_classifier.predict(image)
 
     return {"class": predicted_class}
+
+
+@app.get(
+    "/generate-digit",
+    response_class=Response,
+    responses={200: {"content": {"image/png": {}}}}
+)
+def generate_digit(seed: int | None = Query(default=None, ge=0, le=2**32 - 1)):
+    global digit_generator
+
+    # Load the trained generator once
+    if digit_generator is None:
+        try:
+            digit_generator = DigitGenerator()
+        except FileNotFoundError:
+            raise HTTPException(
+                status_code=503,
+                detail="Train the GAN first: python -m app.gan_trainer"
+            )
+
+    image = digit_generator.generate(seed)
+    image_bytes = io.BytesIO()
+    image.save(image_bytes, format="PNG")
+
+    return Response(content=image_bytes.getvalue(), media_type="image/png")
