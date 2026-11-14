@@ -4,6 +4,8 @@ from pydantic import BaseModel
 from app.bigram_model import BigramModel
 from app.classifier import ImageClassifier
 from app.gan_trainer import DigitGenerator
+from app.diffusion_trainer import DiffusionGenerator
+from app.energy_trainer import EnergyGenerator
 from PIL import Image
 import spacy
 import io
@@ -28,6 +30,8 @@ nlp = spacy.load("en_core_web_lg")
 # The image classifier is loaded when it is first used
 image_classifier = None
 digit_generator = None
+diffusion_generator = None
+energy_generator = None
 
 
 class TextGenerationRequest(BaseModel):
@@ -101,3 +105,50 @@ def generate_digit(seed: int | None = Query(default=None, ge=0, le=2**32 - 1)):
     image.save(image_bytes, format="PNG")
 
     return Response(content=image_bytes.getvalue(), media_type="image/png")
+
+
+def png_response(image):
+    image_bytes = io.BytesIO()
+    image.save(image_bytes, format="PNG")
+    return Response(content=image_bytes.getvalue(), media_type="image/png")
+
+
+@app.get(
+    "/generate-diffusion",
+    response_class=Response,
+    responses={200: {"content": {"image/png": {}}}},
+    summary="Generate a CIFAR-10 image with the diffusion model",
+)
+def generate_diffusion(seed: int | None = Query(default=None, ge=0, le=2**32 - 1)):
+    global diffusion_generator
+    if diffusion_generator is None:
+        try:
+            diffusion_generator = DiffusionGenerator()
+        except FileNotFoundError:
+            raise HTTPException(
+                status_code=503,
+                detail="Train the diffusion model first: python -m app.diffusion_trainer",
+            ) from None
+    return png_response(diffusion_generator.generate(seed))
+
+
+@app.get(
+    "/generate-energy",
+    response_class=Response,
+    responses={200: {"content": {"image/png": {}}}},
+    summary="Generate a CIFAR-10 image with the energy-based model",
+)
+def generate_energy(
+    seed: int | None = Query(default=None, ge=0, le=2**32 - 1),
+    steps: int | None = Query(default=None, ge=1, le=1000),
+):
+    global energy_generator
+    if energy_generator is None:
+        try:
+            energy_generator = EnergyGenerator()
+        except FileNotFoundError:
+            raise HTTPException(
+                status_code=503,
+                detail="Train the energy model first: python -m app.energy_trainer",
+            ) from None
+    return png_response(energy_generator.generate(seed, steps))

@@ -19,3 +19,8 @@ data/
 
 # Generated training images
 samples/
+
+# Module 8 generated weights and training logs
+models/diffusion/
+models/energy/
+models/smoke/
