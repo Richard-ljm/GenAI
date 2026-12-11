@@ -24,3 +24,8 @@ samples/
 models/diffusion/
 models/energy/
 models/smoke/
+
+# Module 9 & 11 LLM weights and logs
+models/llm_sft/
+models/llm_rl/
+models/llm_smoke/

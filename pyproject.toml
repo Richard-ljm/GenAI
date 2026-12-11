@@ -5,13 +5,17 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
+    "accelerate>=1.16.0",
+    "datasets>=5.2.0",
     "en-core-web-lg @ https://github.com/explosion/spacy-models/releases/download/en_core_web_lg-3.8.0/en_core_web_lg-3.8.0-py3-none-any.whl",
     "fastapi[standard]>=0.142.2",
+    "peft>=0.22.0",
     "pillow>=11.0.0",
     "python-multipart>=0.0.20",
     "spacy>=3.8.16",
     "torch",
     "torchvision",
+    "transformers>=5.27.1",
 ]
 
 [project.scripts]

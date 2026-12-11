@@ -1,11 +1,12 @@
 from fastapi import FastAPI, UploadFile, File, HTTPException, Query
 from fastapi.responses import Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from app.bigram_model import BigramModel
 from app.classifier import ImageClassifier
 from app.gan_trainer import DigitGenerator
 from app.diffusion_trainer import DiffusionGenerator
 from app.energy_trainer import EnergyGenerator
+from app.llm_qa import FormattedQAEngine
 from PIL import Image
 import spacy
 import io
@@ -27,11 +28,12 @@ bigram_model = BigramModel(corpus)
 # Load spaCy word embedding model
 nlp = spacy.load("en_core_web_lg")
 
-# The image classifier is loaded when it is first used
+# Models are loaded when first used
 image_classifier = None
 digit_generator = None
 diffusion_generator = None
 energy_generator = None
+qa_engine = None
 
 
 class TextGenerationRequest(BaseModel):
@@ -41,6 +43,12 @@ class TextGenerationRequest(BaseModel):
 
 class EmbeddingRequest(BaseModel):
     word: str
+
+
+class QARequest(BaseModel):
+    question: str
+    context: str = ""
+    max_new_tokens: int = Field(default=64, ge=1, le=256)
 
 
 @app.get("/")
@@ -152,3 +160,25 @@ def generate_energy(
                 detail="Train the energy model first: python -m app.energy_trainer",
             ) from None
     return png_response(energy_generator.generate(seed, steps))
+
+
+@app.post(
+    "/ask-rl",
+    summary="Answer a question using the RL post-trained formatted QA model",
+)
+def ask_rl(request: QARequest):
+    global qa_engine
+    if qa_engine is None:
+        qa_engine = FormattedQAEngine()
+
+    try:
+        return qa_engine.answer(
+            question=request.question,
+            context=request.context,
+            max_new_tokens=request.max_new_tokens,
+        )
+    except FileNotFoundError:
+        raise HTTPException(
+            status_code=503,
+            detail="Train the RL QA model first: uv run python -m app.llm_sft_trainer && uv run python -m app.rl_trainer",
+        ) from None
